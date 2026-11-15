@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#121212">
+<title>Adiviná la Canción</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: #121212; color: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-size: 15px; color: #b3b3b3; }
+  header b { color: #fff; }
+  #dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e22134; margin-right: 6px; }
+  #dot.ok { background: #1ed760; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 20px; text-align: center; }
+  #join { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; }
+  #join h1 { margin: 0 0 8px; font-size: 28px; }
+  input[type=text] { font-size: 22px; padding: 14px 16px; border-radius: 12px; border: 2px solid #333; background: #1f1f1f; color: #fff; text-align: center; user-select: text; -webkit-user-select: text; }
+  input[type=text]:focus { outline: none; border-color: #1ed760; }
+  .btn { font-size: 20px; font-weight: 700; padding: 16px; border-radius: 999px; border: 0; background: #1ed760; color: #000; }
+  #game { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; }
+  #buzz { width: min(78vw, 46vh); height: min(78vw, 46vh); border-radius: 50%; border: 0; font-size: clamp(34px, 11vw, 64px); font-weight: 900; color: #fff; background: radial-gradient(circle at 35% 30%, #ff5a6a, #c4001a 70%); box-shadow: 0 12px 0 #7a0010, 0 18px 40px rgba(0,0,0,.6); transition: transform .05s, box-shadow .05s, filter .2s; }
+  body.leader #buzz { width: min(58vw, 32vh); height: min(58vw, 32vh); font-size: clamp(28px, 9vw, 50px); }
+  #buzz:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 2px 0 #7a0010, 0 6px 20px rgba(0,0,0,.6); }
+  #buzz:disabled { filter: grayscale(1) brightness(.45); }
+  #buzz.win { background: radial-gradient(circle at 35% 30%, #5dff9a, #0b9e3f 70%); box-shadow: 0 12px 0 #05591f, 0 0 60px #1ed760; filter: none; }
+  #msg { font-size: 24px; font-weight: 700; min-height: 32px; max-width: 420px; }
+  #sub { font-size: 16px; color: #b3b3b3; min-height: 22px; }
+  #song { display: none; align-items: center; gap: 14px; background: #1f1f1f; padding: 12px; border-radius: 14px; max-width: 420px; text-align: left; }
+  #song img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+  #song .t { font-weight: 700; font-size: 18px; }
+  #song .a { color: #b3b3b3; }
+  #board { width: 100%; max-width: 420px; font-size: 15px; color: #b3b3b3; }
+  #board div { display: flex; justify-content: space-between; padding: 4px 8px; }
+  #board .me { color: #1ed760; font-weight: 700; }
+  /* Panel del líder */
+  #ctl { display: none; width: 100%; max-width: 420px; background: #1c1c1c; border: 2px solid #ffd23f55; border-radius: 16px; padding: 14px; }
+  body.leader #ctl { display: block; }
+  #ctl h3 { margin: 0 0 10px; color: #ffd23f; font-size: 16px; }
+  #ctl .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #ctl button { font-size: 16px; font-weight: 700; padding: 14px 8px; border-radius: 12px; border: 0; background: #2f2f2f; color: #fff; }
+  #ctl button:disabled { opacity: .3; }
+  #ctl button.wide { grid-column: span 2; }
+  #ctl .green { background: #1ed760; color: #000; }
+  #ctl .red { background: #e22134; }
+  #ctl .opts { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; color: #b3b3b3; flex-wrap: wrap; }
+  #ctl select { font-size: 15px; padding: 8px; border-radius: 8px; background: #262626; color: #fff; border: 1px solid #444; }
+  #ctl input[type=checkbox] { width: 20px; height: 20px; accent-color: #1ed760; vertical-align: middle; }
+  #ctlNote { font-size: 13px; color: #9a9a9a; margin-top: 8px; }
+  #keepAwake { position: fixed; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; bottom: 0; left: 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span><span id="dot"></span><span id="who">Conectando…</span></span>
+  <span id="score"></span>
+</header>
+<main>
+  <form id="join" class="hidden">
+    <h1>🎵 Adiviná la Canción</h1>
+    <input type="text" id="code" maxlength="4" placeholder="Código de sala" autocomplete="off" required style="text-transform:uppercase;letter-spacing:6px;font-weight:800">
+    <input type="text" id="name" maxlength="20" placeholder="Tu nombre" autocomplete="off" required>
+    <div id="joinErr" style="color:#ff6b6b;min-height:20px"></div>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+
+  <div id="game" class="hidden">
+    <div id="msg">Esperando que arranque…</div>
+    <button id="buzz" disabled>¡YA!</button>
+    <div id="sub"></div>
+    <div id="song"><img id="songImg" alt=""><div><div class="t" id="songT"></div><div class="a" id="songA"></div></div></div>
+
+    <div id="ctl">
+      <h3>⭐ Sos el líder: manejás el juego</h3>
+      <div class="grid">
+        <button class="green wide" data-a="new">▶ Nueva canción</button>
+        <button data-a="replay">🔁 Repetir</button>
+        <button data-a="more">➕ Un poco más</button>
+        <button class="green" data-a="correct">✅ Correcto</button>
+        <button class="red" data-a="wrong">❌ Incorrecto</button>
+        <button class="wide" data-a="half" id="cHalfBtn" style="background:#ffd23f;color:#000">🎤 ½ punto: acertó el artista</button>
+        <button data-a="reveal">👀 Revelar</button>
+        <button data-a="listen">🎶 Escuchar/pausar</button>
+      </div>
+      <div class="opts">
+        <label>Duración
+          <select id="cDur">
+            <option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option>
+            <option value="5">5 s</option><option value="8">8 s</option><option value="10">10 s</option>
+            <option value="inf">Sin límite</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="cPen"> Errar resta</label>
+        <label><input type="checkbox" id="cHalf"> ½ por artista</label>
+      </div>
+      <div id="ctlNote"></div>
+    </div>
+
+    <div id="board"></div>
+  </div>
+</main>
+
+<!-- Video invisible y mudo: evita que se apague la pantalla (funciona sin https) -->
+<video id="keepAwake" muted playsinline loop preload="auto">
+  <source src="/nosleep.webm" type="video/webm">
+  <source src="/nosleep.mp4" type="video/mp4">
+</video>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let myId = localStorage.getItem('adv_id');
+if (!myId) { myId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem('adv_id', myId); }
+let myName = localStorage.getItem('adv_name') || '';
+const urlCode = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4);
+let myCode = urlCode || localStorage.getItem('adv_code') || '';
+let ws, joined = false, st = null, lastPhaseKey = '', autoJoin = !!(myName && myCode);
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  ws.onopen = () => {
+    $('dot').classList.add('ok');
+    if (autoJoin || joined) send({ type: 'join', id: myId, name: myName, code: myCode });
+    else showJoin();
+  };
+  ws.onclose = () => { $('dot').classList.remove('ok'); $('who').textContent = 'Reconectando…'; setTimeout(connect, 1000); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'joined') {
+      joined = true; autoJoin = true; myCode = m.code; localStorage.setItem('adv_code', m.code);
+      $('join').classList.add('hidden'); $('game').classList.remove('hidden');
+    }
+    if (m.type === 'error') {
+      joined = false; autoJoin = false;
+      showJoin(m.error === 'noRoom' ? 'No existe una sala con ese código' : 'La sala está llena');
+    }
+    if (m.type === 'closed') { joined = false; autoJoin = false; localStorage.removeItem('adv_code'); myCode = ''; showJoin('El anfitrión cerró la sala'); }
+    if (m.type === 'kicked') { joined = false; autoJoin = false; showJoin('Te sacaron de la sala'); }
+    if (m.type === 'state') { st = m.state; render(); }
+  };
+}
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function showJoin(err) {
+  $('game').classList.add('hidden'); $('join').classList.remove('hidden');
+  $('name').value = myName; $('code').value = myCode; $('joinErr').textContent = err || '';
+  $('who').textContent = 'Sin sala'; $('score').textContent = ''; document.body.classList.remove('leader');
+}
+
+$('join').onsubmit = (e) => {
+  e.preventDefault();
+  keepAwake();
+  myName = $('name').value.trim().slice(0, 20);
+  myCode = $('code').value.trim().toUpperCase();
+  if (!myName || myCode.length !== 4) return ($('joinErr').textContent = 'Poné el código de 4 letras y tu nombre');
+  localStorage.setItem('adv_name', myName);
+  autoJoin = true;
+  send({ type: 'join', id: myId, name: myName, code: myCode });
+};
+
+$('buzz').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if ($('buzz').disabled) return;
+  send({ type: 'buzz' });
+  if (navigator.vibrate) navigator.vibrate(60);
+  $('buzz').disabled = true;
+});
+
+// Controles del líder
+$('ctl').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b || b.disabled) return;
+  send({ type: 'control', action: b.dataset.a });
+  if (navigator.vibrate) navigator.vibrate(20);
+});
+$('cDur').onchange = () => send({ type: 'settings', settings: { dur: $('cDur').value } });
+$('cPen').onchange = () => send({ type: 'settings', settings: { penalty: $('cPen').checked } });
+$('cHalf').onchange = () => send({ type: 'settings', settings: { half: $('cHalf').checked } });
+const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
+
+function nameOf(id) { const p = st.players.find(p => p.id === id); return p ? p.name : '?'; }
+
+function render() {
+  if (!st || !joined) return;
+  const me = st.players.find(p => p.id === myId);
+  const isLeader = st.leaderId === myId;
+  document.body.classList.toggle('leader', isLeader);
+  $('who').innerHTML = `<b>${esc(myName)}</b>${isLeader ? ' ⭐ Líder' : ''} · sala ${esc(st.code || myCode)}`;
+  $('score').innerHTML = me ? `<b>${fmt(me.score)}</b> pts` : '';
+  const b = $('buzz');
+  b.classList.remove('win');
+  $('song').style.display = 'none';
+  const locked = st.lockedOut.includes(myId);
+  const myPos = st.buzzOrder.findIndex(x => x.id === myId);
+  let msg = '', sub = '';
+
+  if (st.phase === 'esperando') {
+    b.disabled = true; msg = 'Esperando la próxima canción…';
+  } else if (st.phase === 'abierto') {
+    b.disabled = locked;
+    msg = locked ? 'Fallaste esta 😅 Esperá la próxima' : '🎧 ¡Escuchá y tocá!';
+    if (st.lockedOut.length && !locked) sub = 'Afuera: ' + st.lockedOut.map(nameOf).join(', ');
+  } else if (st.phase === 'respondiendo') {
+    b.disabled = true;
+    if (st.firstId === myId) { b.classList.add('win'); msg = '¡Fuiste el primero! 🎤 Decí qué canción es'; }
+    else msg = `⚡ ${esc(nameOf(st.firstId))} tocó primero`;
+    if (myPos > 0) sub = `Llegaste ${myPos + 1}º (+${((st.buzzOrder[myPos].ms - st.buzzOrder[0].ms) / 1000).toFixed(2)} s)`;
+  } else if (st.phase === 'revelado') {
+    b.disabled = true;
+    const w = st.reveal && st.reveal.winnerId;
+    const half = st.reveal && st.reveal.half;
+    msg = w ? (half ? (w === myId ? '🎤 Acertaste el artista: +½' : `🎤 ${esc(nameOf(w))} acertó el artista (+½)`)
+                    : (w === myId ? '✅ ¡La sacaste! +1' : `✅ La sacó ${esc(nameOf(w))}`)) : '😶 Nadie la sacó';
+    if (st.reveal && st.reveal.name) {
+      $('song').style.display = 'flex';
+      $('songT').textContent = st.reveal.name; $('songA').textContent = st.reveal.artist || '';
+      $('songImg').src = st.reveal.image || ''; $('songImg').style.display = st.reveal.image ? '' : 'none';
+    }
+  }
+  $('msg').innerHTML = msg; $('sub').textContent = sub;
+
+  // Panel del líder: qué botones se pueden usar ahora
+  if (isLeader) {
+    const ph = st.phase, ok = st.hostLoaded, started = st.round > 0;
+    const can = {
+      new: ok, replay: ok && started, more: ok && started, listen: ok && started,
+      correct: ok && ph === 'respondiendo', wrong: ok && ph === 'respondiendo', half: ok && ph === 'respondiendo' && st.settings.half,
+      reveal: ok && (ph === 'abierto' || ph === 'respondiendo'),
+    };
+    for (const btn of document.querySelectorAll('#ctl button[data-a]')) btn.disabled = !can[btn.dataset.a];
+    if (document.activeElement !== $('cDur')) $('cDur').value = st.settings.dur;
+    $('cPen').checked = st.settings.penalty;
+    $('cHalf').checked = !!st.settings.half;
+    $('cHalfBtn').classList.toggle('hidden', !st.settings.half);
+    $('ctlNote').textContent = ok ? '' : 'Esperando que el anfitrión cargue la playlist…';
+  }
+
+  const key = st.phase + st.round + st.firstId;
+  if (key !== lastPhaseKey) {
+    if (st.phase === 'respondiendo' && st.firstId === myId && navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    lastPhaseKey = key;
+  }
+
+  $('board').innerHTML = st.players.map((p, i) => `<div class="${p.id === myId ? 'me' : ''}"><span>${i + 1}. ${p.id === st.leaderId ? '⭐ ' : ''}${esc(p.name)}${p.connected ? '' : ' 💤'}</span><span>${fmt(p.score)}</span></div>`).join('');
+}
+
+// ---------- Pantalla siempre prendida ----------
+// En https usa Wake Lock; además un video mudo e invisible en loop como respaldo.
+let wakeLock = null;
+function keepAwake() {
+  const v = $('keepAwake');
+  if (v.paused) v.play().catch(() => {});
+  if ('wakeLock' in navigator && !wakeLock) {
+    navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => (wakeLock = null)); }).catch(() => {});
+  }
+}
+// Hace falta un toque del usuario para arrancar el video: cualquier toque sirve
+document.addEventListener('pointerdown', keepAwake, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+connect();
+</script>
+</body>
+</html>

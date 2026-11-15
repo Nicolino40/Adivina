@@ -1,0 +1,15 @@
+{
+  "name": "adivina-la-cancion-web",
+  "version": "1.0.0",
+  "description": "Adiviná la Canción: versión web con YouTube y salas por código",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
