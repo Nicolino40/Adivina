@@ -68,7 +68,7 @@
     <input type="text" id="name" maxlength="20" placeholder="Tu nombre" autocomplete="off" required>
     <div id="joinErr" style="color:#ff6b6b;min-height:20px"></div>
     <button class="btn" type="submit">Entrar</button>
-    <div id="createBox" class="hidden">
+    <div id="createBox">
       <div class="sep">o</div>
       <a class="btn alt" href="/host">🎮 Crear partida</a>
       <div class="hint">Para el anfitrión: mejor desde una compu</div>
@@ -125,7 +125,6 @@ let myName = localStorage.getItem('adv_name') || '';
 const urlCode = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4);
 let myCode = urlCode || localStorage.getItem('adv_code') || '';
 let ws, joined = false, st = null, lastPhaseKey = '', autoJoin = !!(myName && myCode);
-if (!urlCode) $('createBox').classList.remove('hidden');
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
