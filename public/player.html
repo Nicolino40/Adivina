@@ -49,6 +49,10 @@
   #ctl input[type=checkbox] { width: 20px; height: 20px; accent-color: #1ed760; vertical-align: middle; }
   #ctlNote { font-size: 13px; color: #9a9a9a; margin-top: 8px; }
   #keepAwake { position: fixed; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; bottom: 0; left: 0; }
+  .btn.alt { display: block; background: #2f2f2f; color: #fff; text-decoration: none; }
+  .sep { color: #777; margin: 6px 0 14px; display: flex; align-items: center; gap: 10px; }
+  .sep::before, .sep::after { content: ''; flex: 1; height: 1px; background: #333; }
+  .hint { color: #9a9a9a; font-size: 13px; margin-top: 8px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -64,6 +68,11 @@
     <input type="text" id="name" maxlength="20" placeholder="Tu nombre" autocomplete="off" required>
     <div id="joinErr" style="color:#ff6b6b;min-height:20px"></div>
     <button class="btn" type="submit">Entrar</button>
+    <div id="createBox" class="hidden">
+      <div class="sep">o</div>
+      <a class="btn alt" href="/host">🎮 Crear partida</a>
+      <div class="hint">Para el anfitrión: mejor desde una compu</div>
+    </div>
   </form>
 
   <div id="game" class="hidden">
@@ -116,6 +125,7 @@ let myName = localStorage.getItem('adv_name') || '';
 const urlCode = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4);
 let myCode = urlCode || localStorage.getItem('adv_code') || '';
 let ws, joined = false, st = null, lastPhaseKey = '', autoJoin = !!(myName && myCode);
+if (!urlCode) $('createBox').classList.remove('hidden');
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);

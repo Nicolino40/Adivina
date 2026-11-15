@@ -405,8 +405,10 @@ const BTN = { newBtn: 'new', replayBtn: 'replay', moreBtn: 'more', okBtn: 'corre
 for (const [id, action] of Object.entries(BTN)) $(id).onclick = () => runAction(action);
 $('resetBtn').onclick = () => { if (confirm('¿Reiniciar todos los puntajes?')) send({ type: 'resetScores' }); };
 
+// Las casillas y el selector sueltan el foco al cambiarlos, así la barra espaciadora no los vuelve a tocar
+document.querySelectorAll('input[type=checkbox], select, input[type=range]').forEach(el => el.addEventListener('change', () => el.blur()));
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return; // solo se ignoran los campos de texto
   const map = { ' ': 'new', r: 'replay', m: 'more', c: 'correct', a: 'half', x: 'wrong', v: 'reveal', p: 'listen' };
   const a = map[e.key.toLowerCase()];
   if (a) { e.preventDefault(); runAction(a); }
