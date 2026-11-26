@@ -66,12 +66,18 @@
   #tvBtns button:hover { opacity: 1; }
   #closedMsg { position: fixed; inset: 0; background: #121212; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; font-size: 26px; z-index: 100; text-align: center; }
   /* Modo pantalla completa */
-  body.tv .wrap { grid-template-columns: 1fr 420px; padding: 28px 40px; height: 100vh; min-height: 0; align-items: center; }
+  body.tv .wrap { grid-template-columns: 1fr 420px; padding: 56px 40px 28px; height: 100vh; min-height: 0; align-items: center; }
   body.tv .wrap > .col { justify-content: center; }
-  body.tv #scoreCard { max-height: calc(100vh - 60px); overflow-y: auto; }
-  body.tv.showCtl .wrap { align-items: start; padding-top: 16px; }
-  body.tv.showCtl #scoreCard { margin-top: 44px; }
-  body.tv.showCtl #stage { gap: 10px; padding-top: 8px; padding-bottom: 12px; }
+  body.tv #scoreCard { max-height: calc(100vh - 90px); overflow-y: auto; }
+  body.tv #gameCard { max-height: calc(100vh - 90px); overflow-y: auto; }
+  /* Con los botones a la vista sigue centrado, pero todo un poco más compacto para dejarles lugar */
+  body.tv.showCtl #stage { gap: 10px; padding: 8px 18px 14px; }
+  body.tv.showCtl #status { font-size: 28px; }
+  body.tv.showCtl #firstName { font-size: clamp(48px, 7vw, 100px); }
+  body.tv.showCtl #reveal img { width: 200px; height: 150px; }
+  body.tv.showCtl #ytBox { width: 240px; height: 135px; }
+  body.tv.showCtl #reveal .t { font-size: 34px; }
+  body.tv.showCtl #controls { padding-bottom: 6px; }
   body.tv .noTv { display: none !important; }
   body.tv #tvBtns { display: flex; }
   body.tv #stage { min-height: 0; }
