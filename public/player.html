@@ -190,6 +190,8 @@ const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', 
 
 function nameOf(id) { const p = st.players.find(p => p.id === id); return p ? p.name : '?'; }
 
+// Después de revelar todavía se puede juzgar al que estaba respondiendo (una sola vez)
+const judgeAfter = (a) => !!(st && st.phase === 'revelado' && !st.judged && st.judgeId && !(a === 'wrong' && st.judgeWrong));
 function render() {
   if (!st || !joined) return;
   const me = st.players.find(p => p.id === myId);
@@ -220,7 +222,7 @@ function render() {
     const w = st.reveal && st.reveal.winnerId;
     const half = st.reveal && st.reveal.half;
     msg = w ? (half ? (w === myId ? '🎤 Acertaste el artista: +½' : `🎤 ${esc(nameOf(w))} acertó el artista (+½)`)
-                    : (w === myId ? '✅ ¡La sacaste! +1' : `✅ La sacó ${esc(nameOf(w))}`)) : '😶 Nadie la sacó';
+                    : (w === myId ? '✅ ¡La sacaste! +1' : `✅ La sacó ${esc(nameOf(w))}`)) : (st.reveal && st.reveal.wrongId ? (st.reveal.wrongId === myId ? '❌ Le erraste' : `❌ ${esc(nameOf(st.reveal.wrongId))} le erró`) : '😶 Nadie la sacó');
     if (st.reveal && st.reveal.name) {
       $('song').style.display = 'flex';
       $('songT').textContent = st.reveal.name; $('songA').textContent = st.reveal.artist || '';
@@ -234,7 +236,7 @@ function render() {
     const ph = st.phase, ok = st.hostLoaded, started = st.round > 0;
     const can = {
       new: ok, replay: ok && started, more: ok && started, listen: ok && started,
-      correct: ok && ph === 'respondiendo', wrong: ok && ph === 'respondiendo', half: ok && ph === 'respondiendo' && st.settings.half,
+      correct: ok && (ph === 'respondiendo' || judgeAfter('correct')), wrong: ok && (ph === 'respondiendo' || judgeAfter('wrong')), half: ok && (ph === 'respondiendo' || judgeAfter('half')) && st.settings.half,
       reveal: ok && (ph === 'abierto' || ph === 'respondiendo'),
     };
     for (const btn of document.querySelectorAll('#ctl button[data-a]')) btn.disabled = !can[btn.dataset.a];

@@ -75,7 +75,7 @@ function publicState(r) {
     code: r.code,
     phase: r.phase, round: r.round, buzzOrder: r.buzzOrder, firstId: r.firstId,
     lockedOut: r.lockedOut, reveal: r.reveal, leaderId: r.leaderId,
-    hostLoaded: r.hostLoaded, settings: r.settings,
+    hostLoaded: r.hostLoaded, settings: r.settings, judged: !!r.judged, judgeId: r.judgeId || null,
     players: Object.values(r.players).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
   };
 }
@@ -122,27 +122,47 @@ function onHostMsg(ws, m) {
     case 'newRound':
       r.round += 1; r.phase = 'abierto'; r.openedAt = Date.now();
       r.buzzOrder = []; r.firstId = null; r.lockedOut = []; r.reveal = null;
+      r.judged = false; r.judgeId = null;
       break;
     case 'correct':
-      if (!first) return;
-      first.score += 1; r.phase = 'revelado';
-      r.reveal = { ...cleanTrack(m.track), winnerId: first.id };
+    case 'half': { // acertó (o solo el artista): también se puede marcar después de revelar
+      const target = first || (r.phase === 'revelado' && !r.judged && r.judgeId && r.players[r.judgeId]);
+      if (!target || (r.phase === 'revelado' && r.judged)) return;
+      const half = m.type === 'half';
+      if (half && !r.settings.half) return;
+      target.score += half ? 0.5 : 1;
+      r.phase = 'revelado';
+      r.reveal = { ...(r.reveal || {}), ...cleanTrack(m.track), winnerId: target.id, half, wrongId: null };
+      r.judgeId = target.id;
+      r.judged = true;
       break;
-    case 'half':
-      if (!first || !r.settings.half) return;
-      first.score += 0.5; r.phase = 'revelado';
-      r.reveal = { ...cleanTrack(m.track), winnerId: first.id, half: true };
-      break;
-    case 'wrong':
-      if (!first) return;
+    }
+    case 'wrong': {
+      if (r.phase === 'revelado') { // después de revelar: le erró (no se reabre)
+        const target = !r.judged && r.judgeId && r.players[r.judgeId];
+        if (!target) return;
+        if (r.settings.penalty) target.score -= 1;
+        if (!r.lockedOut.includes(target.id)) r.lockedOut.push(target.id);
+        r.reveal = { ...(r.reveal || {}), wrongId: target.id };
+        r.judged = true;
+        break;
+      }
+      if (!first) return; // queda afuera esta ronda y se reabre
       if (r.settings.penalty) first.score -= 1;
-      r.lockedOut.push(first.id); r.phase = 'abierto'; r.openedAt = Date.now();
-      r.buzzOrder = []; r.firstId = null;
+      r.lockedOut.push(first.id);
+      r.phase = 'abierto';
+      r.openedAt = Date.now();
+      r.buzzOrder = [];
+      r.firstId = null;
       break;
+    }
     case 'reveal':
-      r.phase = 'revelado'; r.reveal = { ...cleanTrack(m.track), winnerId: null };
+      r.phase = 'revelado';
+      r.judgeId = r.firstId; // el que estaba respondiendo todavía se puede juzgar
+      r.judged = false;
+      r.reveal = { ...cleanTrack(m.track), winnerId: null };
       break;
-    case 'adjust': { const p = r.players[m.id]; if (p) p.score += m.delta > 0 ? 1 : -1; break; }
+    case 'adjust': { const p = r.players[m.id]; if (p) p.score += [1, -1, 0.5, -0.5].includes(m.delta) ? m.delta : 0; break; }
     case 'kick':
       delete r.players[m.id];
       if (r.leaderId === m.id) r.leaderId = null;
@@ -211,7 +231,7 @@ wss.on('connection', (ws) => {
       if (!id) return;
       if (!r.players[id] && Object.keys(r.players).length >= 30) return send(ws, { type: 'error', error: 'full' });
       ws.room = r; ws.role = 'player'; ws.playerId = id;
-      const p = r.players[id] || { id, score: 0 };
+      const p = r.players[id] || { id, score: 0, joinedAt: Date.now() };
       p.name = cleanName(m.name); p.connected = true;
       r.players[id] = p;
       send(ws, { type: 'joined', id, code: r.code });

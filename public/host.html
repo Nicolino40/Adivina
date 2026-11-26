@@ -8,7 +8,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #121212; color: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  .wrap { display: grid; grid-template-columns: 1fr 340px; gap: 20px; padding: 20px; min-height: 100vh; }
+  .wrap { display: grid; grid-template-columns: 1fr 400px; gap: 20px; padding: 20px; min-height: 100vh; }
   @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; padding: 12px; } }
   .card { background: #1c1c1c; border-radius: 16px; padding: 18px; }
   h1 { margin: 0 0 4px; font-size: 26px; }
@@ -52,7 +52,8 @@
   .player { display: flex; align-items: center; gap: 4px; padding: 8px 4px; border-bottom: 1px solid #2a2a2a; font-size: 18px; }
   .player .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .player .s { font-weight: 800; width: 48px; text-align: center; }
-  .player button { padding: 4px 10px; font-size: 14px; }
+  .player button { padding: 4px 6px; font-size: 12px; }
+  .player .n { min-width: 60px; }
   .player .star { background: none; font-size: 20px; padding: 2px 6px; color: #777; }
   .player .star.on { color: #ffd23f; }
   .off { opacity: .45; }
@@ -65,10 +66,15 @@
   #tvBtns button:hover { opacity: 1; }
   #closedMsg { position: fixed; inset: 0; background: #121212; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; font-size: 26px; z-index: 100; text-align: center; }
   /* Modo pantalla completa */
-  body.tv .wrap { grid-template-columns: 1fr 420px; padding: 28px; }
+  body.tv .wrap { grid-template-columns: 1fr 420px; padding: 28px 40px; height: 100vh; min-height: 0; align-items: center; }
+  body.tv .wrap > .col { justify-content: center; }
+  body.tv #scoreCard { max-height: calc(100vh - 60px); overflow-y: auto; }
+  body.tv.showCtl .wrap { align-items: start; padding-top: 16px; }
+  body.tv.showCtl #scoreCard { margin-top: 44px; }
+  body.tv.showCtl #stage { gap: 10px; padding-top: 8px; padding-bottom: 12px; }
   body.tv .noTv { display: none !important; }
   body.tv #tvBtns { display: flex; }
-  body.tv #stage { min-height: 70vh; }
+  body.tv #stage { min-height: 0; }
   body.tv #status { font-size: 34px; }
   body.tv #firstName { font-size: clamp(60px, 10vw, 150px); }
   body.tv #order { font-size: 22px; }
@@ -377,12 +383,14 @@ function listen(forcePlay) {
   if (forcePlay || yt.getPlayerState() !== YTS.PLAYING) yt.playVideo(); else yt.pauseVideo();
 }
 
+// Después de revelar todavía se puede juzgar al que estaba respondiendo (una sola vez)
+const canJudgeAfter = (a) => !!(st && st.phase === 'revelado' && !st.judged && st.judgeId && !(a === 'wrong' && st.judgeWrong));
 function canDo(action) {
   const ph = st ? st.phase : 'esperando';
   if (!loaded || busy && action !== 'listen') return false;
   switch (action) {
-    case 'correct': case 'wrong': return ph === 'respondiendo';
-    case 'half': return ph === 'respondiendo' && !!(st && st.settings.half);
+    case 'correct': case 'wrong': return ph === 'respondiendo' || canJudgeAfter(action);
+    case 'half': return !!(st && st.settings.half) && (ph === 'respondiendo' || canJudgeAfter(action));
     case 'reveal': return ph !== 'revelado' && ph !== 'esperando' && !!currentTrack;
     case 'replay': case 'more': case 'listen': return !!currentId;
     default: return true;
@@ -434,6 +442,13 @@ $('quitBtn').onclick = () => {
 };
 
 // ==================== Dibujar estado ====================
+// Pantalla normal: en el orden en que entraron. Pantalla completa: de mayor a menor puntaje.
+function sortedPlayers() {
+  const list = st.players.slice();
+  if (document.body.classList.contains('tv')) return list.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+}
+new MutationObserver(() => { if (st) render(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 function nameOf(id) { const p = st.players.find(p => p.id === id); return p ? p.name : '?'; }
 function render() {
   if (!st) return;
@@ -458,7 +473,8 @@ function render() {
       if (st.buzzOrder.length > 1) $('order').textContent = st.buzzOrder.slice(1).map((b, i) => `${i + 2}º ${b.name} (+${((b.ms - st.buzzOrder[0].ms) / 1000).toFixed(2)} s)`).join(' · ');
     } else if (ph === 'revelado') {
       const w = st.reveal?.winnerId;
-      $('status').textContent = w ? (st.reveal.half ? `🎤 ½ punto para ${nameOf(w)} (acertó el artista)` : `✅ ¡Punto para ${nameOf(w)}!`) : '😶 Nadie la sacó';
+      $('status').textContent = w ? (st.reveal.half ? `🎤 ½ punto para ${nameOf(w)} (acertó el artista)` : `✅ ¡Punto para ${nameOf(w)}!`) : (st.reveal && st.reveal.wrongId ? `❌ ${nameOf(st.reveal.wrongId)} le erró` : '😶 Nadie la sacó');
+      if (!st.judged && st.judgeId) $('order').textContent = `¿Acertó ${nameOf(st.judgeId)}? Todavía podés marcar ✅ Correcto${st.settings.half ? ', 🎤 ½' : ''}${st.judgeWrong ? '' : ' o ❌ Incorrecto'}`;
       if (st.reveal?.name) {
         $('reveal').style.display = 'flex';
         $('rT').textContent = st.reveal.name; $('rA').textContent = st.reveal.artist;
@@ -467,11 +483,11 @@ function render() {
     }
   }
 
-  $('players').innerHTML = st.players.length ? st.players.map(p => `
+  $('players').innerHTML = st.players.length ? sortedPlayers().map(p => `
     <div class="player ${p.connected ? '' : 'off'}">
       <button class="star ${p.id === st.leaderId ? 'on' : ''}" data-leader="${p.id}" title="Elegir líder">${p.id === st.leaderId ? '★' : '☆'}</button>
       <span class="n ${st.lockedOut.includes(p.id) ? 'locked' : ''}">${p.id === st.firstId ? '⚡ ' : ''}${esc(p.name)}</span>
-      <button data-adj="${p.id}" data-d="-1">−</button><span class="s">${fmt(p.score)}</span><button data-adj="${p.id}" data-d="1">+</button>
+      <button data-adj="${p.id}" data-d="-1" title="Restar 1">−1</button><button data-adj="${p.id}" data-d="-0.5" title="Restar medio">−½</button><span class="s">${fmt(p.score)}</span><button data-adj="${p.id}" data-d="0.5" title="Sumar medio">+½</button><button data-adj="${p.id}" data-d="1" title="Sumar 1">+1</button>
       <button data-kick="${p.id}" title="Sacar">✕</button>
     </div>`).join('') : '<div class="muted">Todavía no entró nadie</div>';
 }
